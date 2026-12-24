@@ -20,6 +20,11 @@ public class CoreTest {
         rejects(()->InventoryCore.sku("a b"),IllegalArgumentException.class);
         rejects(()->InventoryCore.name(" "),IllegalArgumentException.class);
         rejects(()->InventoryCore.stockAfter(0,1,null),IllegalArgumentException.class);
-        System.out.println("12 inventory checks passed");
+        eq(InventoryCore.lineTotal(3,19999),59997L);
+        eq(InventoryCore.lineTotal(1,0),0L);
+        rejects(()->InventoryCore.lineTotal(0,100),IllegalArgumentException.class);
+        rejects(()->InventoryCore.lineTotal(2,-1),IllegalArgumentException.class);
+        rejects(()->InventoryCore.lineTotal(1,100000001),IllegalArgumentException.class);
+        System.out.println("17 inventory and billing checks passed");
     }
 }

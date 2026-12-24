@@ -11,3 +11,26 @@ CREATE TABLE IF NOT EXISTS movement (
   balance INTEGER NOT NULL CHECK (balance >= 0),
   recorded_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE TABLE IF NOT EXISTS quote (
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  reference VARCHAR(120) NOT NULL,
+  status VARCHAR(8) NOT NULL DEFAULT 'OPEN' CHECK (status IN ('OPEN','INVOICED')),
+  total_paise BIGINT NOT NULL CHECK (total_paise >= 0),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS quote_line (
+  quote_id BIGINT NOT NULL REFERENCES quote(id),
+  sku VARCHAR(40) NOT NULL REFERENCES product(sku),
+  quantity INTEGER NOT NULL CHECK (quantity > 0),
+  unit_paise BIGINT NOT NULL CHECK (unit_paise >= 0),
+  total_paise BIGINT NOT NULL CHECK (total_paise = quantity::BIGINT * unit_paise),
+  PRIMARY KEY (quote_id,sku)
+);
+CREATE TABLE IF NOT EXISTS invoice (
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  quote_id BIGINT NOT NULL UNIQUE REFERENCES quote(id),
+  reference VARCHAR(120) NOT NULL,
+  total_paise BIGINT NOT NULL CHECK (total_paise >= 0),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
