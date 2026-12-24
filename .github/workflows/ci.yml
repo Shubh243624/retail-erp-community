@@ -1,0 +1,62 @@
+name: Build and test
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: retail_community
+          POSTGRES_USER: retail
+          POSTGRES_PASSWORD: ci-only-test-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Test inventory rules
+        run: |
+          mkdir -p target/core-test
+          javac -d target/core-test InventoryCore.java CoreTest.java
+          java -cp target/core-test community.retail.CoreTest
+      - name: Build API
+        run: mvn -B package
+      - name: PostgreSQL API smoke test
+        env:
+          DB_PASSWORD: ci-only-test-password
+        run: |
+          java -jar target/retail-erp-community-0.1.0-SNAPSHOT.jar > /tmp/retail-api.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; cat /tmp/retail-api.log' EXIT
+          for i in {1..60}; do
+            if curl -fsS http://localhost:8080/api/products > /dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS -H 'Content-Type: application/json' -d '{"sku":"CI-001","name":"Fictional product"}' http://localhost:8080/api/products
+          curl -fsS -H 'Content-Type: application/json' -d '{"sku":"CI-001","kind":"PURCHASE","quantity":5}' http://localhost:8080/api/movements
+          curl -fsS -H 'Content-Type: application/json' -d '{"sku":"CI-001","kind":"SALE","quantity":2}' http://localhost:8080/api/movements
+          code=$(curl -s -o /tmp/rejected.json -w '%{http_code}' -H 'Content-Type: application/json' -d '{"sku":"CI-001","kind":"SALE","quantity":4}' http://localhost:8080/api/movements)
+          test "$code" = 409
+          curl -fsS http://localhost:8080/api/products | python3 -c 'import sys,json; data=json.load(sys.stdin); assert next(p for p in data if p["sku"]=="CI-001")["stock"]==3'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build frontend
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
