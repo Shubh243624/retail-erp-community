@@ -16,6 +16,11 @@ public final class InventoryCore {
             throw new IllegalArgumentException("Product name must be 1–120 characters");
         return input.trim();
     }
+    public static long lineTotal(int quantity, long unitPaise) {
+        if (quantity <= 0 || quantity > 1_000_000 || unitPaise < 0 || unitPaise > 100_000_000L)
+            throw new IllegalArgumentException("Quantity or price is out of supported range");
+        return Math.multiplyExact(quantity, unitPaise);
+    }
     public static int stockAfter(int current, int quantity, Kind kind) {
         if (current < 0 || quantity <= 0 || kind == null) throw new IllegalArgumentException("Quantity must be positive and movement type is required");
         if (kind == Kind.SALE && quantity > current) throw new IllegalStateException("Insufficient stock");
